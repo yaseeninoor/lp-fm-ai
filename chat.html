@@ -96,10 +96,12 @@ function renderList(){
  const community=document.createElement("button");community.className="chatitem"+(mode==="community"?" active":"");community.dataset.kind="community";
  community.innerHTML='<div class="avatar">🌐</div><div class="chatdetails"><div class="chatline"><b>NOOR Community</b><time>Group</time></div><span class="preview">அனைத்து உறுப்பினர்களுக்குமான பொதுக் குழு</span></div><span class="tag">GROUP</span>';
  community.onclick=()=>listenCommunity();if(filter!=="people"&&(!q||"noor community group".includes(q)))list.appendChild(community);
- usersCache.filter(u=>u.id!==me.uid&&(u.name.toLowerCase().includes(q)||("@"+u.username).toLowerCase().includes(q))).forEach(u=>{
+ usersCache.filter(u=>u.id!==me.uid&&(String(u.name||"").toLowerCase().includes(q)||("@"+String(u.username||"")).toLowerCase().includes(q))).forEach(u=>{
   if(filter==="community")return;
+  const displayName=String(u.name||"").trim()||"NOOR Member";
+  const handle=String(u.username||"").trim().replace(/^@/,"").toLowerCase();
   const b=document.createElement("button");b.className="chatitem"+(mode==="personal"&&activeUid===u.id?" active":"");
-  b.innerHTML='<div class="avatar">'+(u.avatarUrl?'<img src="'+safe(u.avatarUrl)+'" alt="">':safe(initials(u.name)))+'</div><div class="chatdetails"><div class="chatline"><b>'+safe(u.name)+(u.verifiedAdmin?'<span class="verified" title="Verified admin">✓</span>':'')+'</b><time>Member</time></div><span class="preview">'+(u.username?'@'+safe(u.username):'Member')+' · Tap to chat</span></div>'+(unreadCounts[u.id]?'<span class="unread-badge">'+unreadCounts[u.id]+'</span>':'');
+  b.innerHTML='<div class="avatar">'+(u.avatarUrl?'<img src="'+safe(u.avatarUrl)+'" alt="">':safe(initials(displayName)))+'</div><div class="chatdetails"><div class="chatline"><b>'+safe(displayName)+(u.verifiedAdmin?'<span class="verified" title="Verified admin">✓</span>':'')+'</b><time>Member</time></div><span class="preview">'+(handle?'@'+safe(handle):'Username not set')+' · Tap to chat</span></div>'+(unreadCounts[u.id]?'<span class="unread-badge">'+unreadCounts[u.id]+'</span>':'');
   b.onclick=()=>openPersonal(u.id);list.appendChild(b);
  });
  if(!list.children.length)list.innerHTML='<div class="empty">No members found yet.<br>Members appear here after they sign in to NOOR Chat once.</div>';
@@ -241,11 +243,14 @@ async function repairDirectoryForAdmin(){
   const source=await db.collection("users").get();
   const batchLimit=400;let batch=db.batch(),count=0,ops=0;
   for(const d of source.docs){
-   const p=d.data()||{},name=String(p.fullName||"Member").trim();
-   if(name.length<2)continue;
-   const isVerified=["admin","superadmin"].includes(p.role);
-   const ref=db.collection("chatProfiles").doc(d.id);
-   batch.set(ref,{name,verifiedAdmin:isVerified,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+   const p=d.data()||{},ref=db.collection("chatProfiles").doc(d.id);
+   const existing=await ref.get(),old=existing.exists?(existing.data()||{}):{};
+   const email=String(p.email||"").trim();
+   const fallback=email.includes("@")?email.split("@")[0]:"";
+   const name=String(p.fullName||p.name||old.name||fallback||"Member").trim();
+   const username=String(old.username||p.username||"").trim().toLowerCase().replace(/^@/,"");
+   const isVerified=["admin","superadmin"].includes(p.role)||old.verifiedAdmin===true;
+   batch.set(ref,{name,username,verifiedAdmin:isVerified,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
    count++;ops++;
    if(ops>=batchLimit){await batch.commit();batch=db.batch();ops=0}
   }
@@ -375,8 +380,12 @@ auth.onAuthStateChanged(async u=>{
   profile={name:p.fullName||u.displayName||"Member",role:storedRole!=="user"?storedRole:(claimRole||"user")};const admin=["admin","superadmin"].includes(profile.role);$("adminPostComposer").classList.toggle("hidden",!admin);$("adminMenuLink").classList.toggle("hidden",!admin);$("adminStudioLink").classList.toggle("hidden",!admin);
   $("myName").innerHTML=safe(profile.name)+(["admin","superadmin"].includes(profile.role)?'<span class="verified" title="Verified admin">✓</span>':"");$("myAvatar").textContent=initials(profile.name);
   const myChat=await db.collection("chatProfiles").doc(u.uid).get();
-  if(myChat.exists){const cp=myChat.data();profile.username=cp.username||"";profile.avatarUrl=cp.avatarUrl||"";if(profile.avatarUrl)$("myAvatar").innerHTML='<img src="'+safe(profile.avatarUrl)+'" alt="">';$("myHandle").textContent=(profile.username?"@"+profile.username+" · ":"")+(admin?"Verified admin":"Member");if(!profile.username)$("usernameModal").classList.remove("hidden");}
-  await db.collection("chatProfiles").doc(u.uid).set({name:profile.name,verifiedAdmin:admin,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  const cp=myChat.exists?(myChat.data()||{}):{};
+  profile.username=String(cp.username||"").toLowerCase().replace(/^@/,"");profile.avatarUrl=cp.avatarUrl||"";
+  if(profile.avatarUrl)$("myAvatar").innerHTML='<img src="'+safe(profile.avatarUrl)+'" alt="">';
+  $("myHandle").textContent=(profile.username?"@"+profile.username+" · ":"")+(admin?"Verified admin":"Member");
+  await db.collection("chatProfiles").doc(u.uid).set({name:profile.name,username:profile.username||"",verifiedAdmin:admin,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  if(!profile.username){$("usernameInput").value="";$("usernameModal").classList.remove("hidden");}
   await repairDirectoryForAdmin();await loadUsers();watchUnreadConversations();loadStatuses();watchIncomingCalls();listenCommunity();
  }catch(e){$("chatList").innerHTML='<div class="blocked">Chat setup could not load. Check Firestore Rules deployment and your account permissions.<br>'+safe(e.message)+'</div>'}
 });
