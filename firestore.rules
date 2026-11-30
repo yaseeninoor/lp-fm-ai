@@ -4,12 +4,11 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function role() {
       return !signedIn() ? 'user' :
-        (request.auth.token.role is string ? request.auth.token.role :
-        (request.auth.token.superadmin == true ? 'superadmin' :
-        (request.auth.token.admin == true ? 'admin' :
         (exists(/databases/$(database)/documents/users/$(request.auth.uid))
           && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin','superadmin']
-          ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role : 'user'))));
+          ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role :
+          (request.auth.token.superadmin == true ? 'superadmin' :
+          (request.auth.token.admin == true ? 'admin' : 'user')));
     }
     function isAdmin() { return role() in ['admin', 'superadmin']; }
     function isSuperAdmin() { return role() == 'superadmin'; }
