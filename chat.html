@@ -35,7 +35,7 @@
 const cfg={apiKey:"AIzaSyBDzbv1fTRpXfmj3Nz4svl7ALWWARBuY0o",authDomain:"lp-store-23212.firebaseapp.com",projectId:"lp-store-23212",storageBucket:"lp-store-23212.firebasestorage.app",messagingSenderId:"200245726085",appId:"1:200245726085:web:846b39a873c06a1ebc12ec"};
 if(!firebase.apps.length)firebase.initializeApp(cfg);
 const auth=firebase.auth(),db=firebase.firestore(),storage=firebase.storage(),$=id=>document.getElementById(id);
-let me=null,profile=null,mode="community",activeUid=null,activeConv=null,unsubscribe=null,postUnsubscribe=null,conversationUnsubscribe=null,usersCache=[],filter="all",usernameBusy=false,unreadCounts={},statusCache=[],selectedContact=null,incomingCallUnsub=null,currentIncomingCall=null;
+let me=null,profile=null,mode="community",activeUid=null,activeConv=null,unsubscribe=null,postUnsubscribe=null,conversationUnsubscribe=null,usersCache=[],filter="all",usernameBusy=false,usersUnsubscribe=null,unreadCounts={},statusCache=[],selectedContact=null,incomingCallUnsub=null,currentIncomingCall=null;
 function status(t){$("status").textContent=t||""}
 function stopListen(){if(unsubscribe){unsubscribe();unsubscribe=null}if(postUnsubscribe){postUnsubscribe();postUnsubscribe=null}}
 function safe(t){return String(t||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -81,13 +81,13 @@ function renderList(){
  const community=document.createElement("button");community.className="chatitem"+(mode==="community"?" active":"");community.dataset.kind="community";
  community.innerHTML='<div class="avatar">🌐</div><div class="chatdetails"><div class="chatline"><b>NOOR Community</b><time>Group</time></div><span class="preview">அனைத்து உறுப்பினர்களுக்குமான பொதுக் குழு</span></div><span class="tag">GROUP</span>';
  community.onclick=()=>listenCommunity();if(filter!=="people"&&(!q||"noor community group".includes(q)))list.appendChild(community);
- usersCache.filter(u=>u.id!==me.uid&&u.name.toLowerCase().includes(q)).forEach(u=>{
+ usersCache.filter(u=>u.id!==me.uid&&(u.name.toLowerCase().includes(q)||("@"+u.username).toLowerCase().includes(q))).forEach(u=>{
   if(filter==="community")return;
   const b=document.createElement("button");b.className="chatitem"+(mode==="personal"&&activeUid===u.id?" active":"");
   b.innerHTML='<div class="avatar">'+(u.avatarUrl?'<img src="'+safe(u.avatarUrl)+'" alt="">':safe(initials(u.name)))+'</div><div class="chatdetails"><div class="chatline"><b>'+safe(u.name)+(u.verifiedAdmin?'<span class="verified" title="Verified admin">✓</span>':'')+'</b><time>Member</time></div><span class="preview">'+(u.username?'@'+safe(u.username):'Member')+' · Tap to chat</span></div>'+(unreadCounts[u.id]?'<span class="unread-badge">'+unreadCounts[u.id]+'</span>':'');
   b.onclick=()=>openPersonal(u.id);list.appendChild(b);
  });
- if(!list.children.length)list.innerHTML='<div class="empty">No chats or people found.</div>';
+ if(!list.children.length)list.innerHTML='<div class="empty">No members found yet.<br>Members appear here after they sign in to NOOR Chat once.</div>';
 }
 async function listenCommunity(){
  mode="community";activeUid=null;activeConv=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");openPane();stopListen();$("communityPosts").classList.remove("hidden");$("adminPostComposer").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));loadCommunityPosts();$("chatTitle").textContent="NOOR Community";$("targetAvatar").textContent="🌐";$("chatSubtitle").textContent="Group conversation · Members";$("messageInput").placeholder="Admin community message…";$("sendForm").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));status("");renderList();
@@ -214,8 +214,15 @@ $("saveStatus").onclick=async()=>{
 };
 
 async function loadUsers(){
- const s=await db.collection("chatProfiles").orderBy("name").get();
- usersCache=s.docs.map(d=>({id:d.id,name:d.data().name||"Member",username:d.data().username||"",avatarUrl:d.data().avatarUrl||"",verifiedAdmin:d.data().verifiedAdmin===true}));renderList();
+ if(usersUnsubscribe)usersUnsubscribe();
+ usersUnsubscribe=db.collection("chatProfiles").onSnapshot(s=>{
+  usersCache=s.docs.map(d=>({id:d.id,name:d.data().name||"Member",username:d.data().username||"",avatarUrl:d.data().avatarUrl||"",verifiedAdmin:d.data().verifiedAdmin===true}))
+   .sort((a,b)=>a.name.localeCompare(b.name));
+  renderList();
+ },e=>{
+  console.error("NOOR member directory failed:",e);
+  $("chatList").innerHTML='<div class="blocked">Could not load member directory: '+safe(e.message)+'<br>Check that the latest Firestore Rules are published.</div>';
+ });
 }
 async function deleteMessage(id){
  if(!confirm("இந்த Community செய்தியை நீக்கவா?"))return;
