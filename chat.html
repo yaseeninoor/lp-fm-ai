@@ -94,6 +94,13 @@ async function listenCommunity(){
  unsubscribe=db.collection("communityMessages").orderBy("createdAt","asc").limitToLast(150).onSnapshot(s=>drawMessages(s.docs),e=>status("Could not load messages: "+e.message));
 }
 async function openPersonal(uid){
+ if(!uid||uid===me.uid){status("Choose another member to start a private chat.");return}
+ let target=usersCache.find(x=>x.id===uid);
+ if(!target){
+  try{const ps=await db.collection("chatProfiles").doc(uid).get();if(ps.exists){const d=ps.data();target={id:uid,name:d.name||"Member",username:d.username||"",avatarUrl:d.avatarUrl||"",verifiedAdmin:d.verifiedAdmin===true};usersCache.push(target)}}
+  catch(e){status("Could not find this member: "+e.message);return}
+ }
+ if(!target){status("This username is not linked to a NOOR member yet.");return}
  mode="personal";activeUid=uid;activeConv=convId(me.uid,uid);$("audioCallBtn").classList.remove("hidden");$("videoCallBtn").classList.remove("hidden");openPane();stopListen();$("communityPosts").classList.add("hidden");$("adminPostComposer").classList.add("hidden");const target=usersCache.find(x=>x.id===uid);
  $("chatTitle").textContent=target?target.name:"Personal Chat";$("targetAvatar").textContent=initials(target&&target.name);$("chatSubtitle").textContent="Private conversation";$("messageInput").placeholder="Type a private message…";$("sendForm").classList.remove("hidden");status("");renderList();
  try{
@@ -213,6 +220,24 @@ $("saveStatus").onclick=async()=>{
  finally{btn.disabled=false}
 };
 
+async function repairDirectoryForAdmin(){
+ if(!profile||!["admin","superadmin"].includes(profile.role))return;
+ try{
+  const source=await db.collection("users").get();
+  const batchLimit=400;let batch=db.batch(),count=0,ops=0;
+  for(const d of source.docs){
+   const p=d.data()||{},name=String(p.fullName||"Member").trim();
+   if(name.length<2)continue;
+   const isVerified=["admin","superadmin"].includes(p.role);
+   const ref=db.collection("chatProfiles").doc(d.id);
+   batch.set(ref,{name,verifiedAdmin:isVerified,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+   count++;ops++;
+   if(ops>=batchLimit){await batch.commit();batch=db.batch();ops=0}
+  }
+  if(ops)await batch.commit();
+  console.info("NOOR directory repair completed:",count);
+ }catch(e){console.warn("NOOR directory repair could not read legacy users:",e.message);status("Member directory repair: "+e.message)}
+}
 async function loadUsers(){
  if(usersUnsubscribe)usersUnsubscribe();
  usersUnsubscribe=db.collection("chatProfiles").onSnapshot(s=>{
@@ -252,7 +277,24 @@ $("shareContact").onclick=()=>{const name=prompt("Contact name");if(!name)return
 $("fileInput").onchange=()=>{const f=$("fileInput").files[0];if(f)status("Ready to send: "+f.name)};
 document.querySelectorAll("#mobileNav [data-nav]").forEach(b=>b.onclick=()=>{const v=b.dataset.nav;if(v==="you"){location.href="profile.html";return}if(v==="updates"){filter="all";$("statusStrip").scrollIntoView({behavior:"smooth",block:"start"});return}filter=v==="all"?"all":v;document.querySelectorAll(".filter").forEach(x=>x.classList.toggle("active",x.dataset.filter===filter));renderList();if(v==="community")listenCommunity();else if(v==="all"){closePane()}else closePane()});
 
-$("searchInput").oninput=renderList;
+let usernameSearchTimer=null;
+$("searchInput").oninput=()=>{
+ renderList();
+ if(usernameSearchTimer)clearTimeout(usernameSearchTimer);
+ const raw=$("searchInput").value.trim();
+ if(!raw.startsWith("@"))return;
+ usernameSearchTimer=setTimeout(async()=>{
+  const handle=normalizeHandle(raw);
+  if(!validHandle(handle))return;
+  try{
+   const mapping=await db.collection("usernames").doc(handle).get();
+   if(!mapping.exists){status("No member found for @"+handle);return}
+   const uid=mapping.data().uid;
+   if(uid===me.uid){status("This is your own username.");return}
+   await openPersonal(uid);
+  }catch(e){status("Username lookup failed: "+e.message)}
+ },450);
+};
 document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>x.classList.toggle("active",x===b));renderList()});
 $("backBtn").onclick=closePane;
 $("refreshBtn").onclick=()=>mode==="community"?listenCommunity():activeUid?openPersonal(activeUid):null;
@@ -307,13 +349,13 @@ auth.onAuthStateChanged(async u=>{
  if(!u){location.replace("login.html");return}
  me=u;
  try{
-  const snap=await db.collection("users").doc(u.uid).get(),p=snap.exists?snap.data():{},claims=(await u.getIdTokenResult()).claims,claimRole=claims.role||(claims.superadmin===true?"superadmin":claims.admin===true?"admin":"user");
-  profile={name:p.fullName||u.displayName||"Member",role:p.role||claimRole};const admin=["admin","superadmin"].includes(profile.role);$("adminPostComposer").classList.toggle("hidden",!admin);$("adminMenuLink").classList.toggle("hidden",!admin);$("adminStudioLink").classList.toggle("hidden",!admin);
+  const snap=await db.collection("users").doc(u.uid).get(),p=snap.exists?snap.data():{},claims=(await u.getIdTokenResult(true)).claims||{},claimRole=claims.role||(claims.superadmin===true?"superadmin":claims.admin===true?"admin":null),storedRole=["admin","superadmin"].includes(p.role)?p.role:"user";
+  profile={name:p.fullName||u.displayName||"Member",role:claimRole||storedRole};const admin=["admin","superadmin"].includes(profile.role);$("adminPostComposer").classList.toggle("hidden",!admin);$("adminMenuLink").classList.toggle("hidden",!admin);$("adminStudioLink").classList.toggle("hidden",!admin);
   $("myName").innerHTML=safe(profile.name)+(["admin","superadmin"].includes(profile.role)?'<span class="verified" title="Verified admin">✓</span>':"");$("myAvatar").textContent=initials(profile.name);
   const myChat=await db.collection("chatProfiles").doc(u.uid).get();
   if(myChat.exists){const cp=myChat.data();profile.username=cp.username||"";profile.avatarUrl=cp.avatarUrl||"";if(profile.avatarUrl)$("myAvatar").innerHTML='<img src="'+safe(profile.avatarUrl)+'" alt="">';$("myHandle").textContent=(profile.username?"@"+profile.username+" · ":"")+(admin?"Verified admin":"Member");if(!profile.username)$("usernameModal").classList.remove("hidden");}
   await db.collection("chatProfiles").doc(u.uid).set({name:profile.name,verifiedAdmin:admin,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-  await loadUsers();watchUnreadConversations();loadStatuses();watchIncomingCalls();listenCommunity();
+  await repairDirectoryForAdmin();await loadUsers();watchUnreadConversations();loadStatuses();watchIncomingCalls();listenCommunity();
  }catch(e){$("chatList").innerHTML='<div class="blocked">Chat setup could not load. Check Firestore Rules deployment and your account permissions.<br>'+safe(e.message)+'</div>'}
 });
 </script>
