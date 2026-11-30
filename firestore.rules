@@ -84,7 +84,9 @@ service cloud.firestore {
 
     match /communityMessages/{messageId} {
       allow read: if signedIn();
-      allow create: if notBlocked() && isAdmin()
+      // Any authenticated, non-blocked member may send a community chat message.
+      // Admin-only announcements remain protected separately in /channelPosts.
+      allow create: if notBlocked()
         && request.resource.data.keys().hasOnly(['uid','name','text','readBy','createdAt','attachmentUrl','attachmentName','attachmentType','contact'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name is string && request.resource.data.text is string
