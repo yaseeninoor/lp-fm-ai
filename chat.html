@@ -101,7 +101,7 @@ async function openPersonal(uid){
   catch(e){status("Could not find this member: "+e.message);return}
  }
  if(!target){status("This username is not linked to a NOOR member yet.");return}
- mode="personal";activeUid=uid;activeConv=convId(me.uid,uid);$("audioCallBtn").classList.remove("hidden");$("videoCallBtn").classList.remove("hidden");openPane();stopListen();$("communityPosts").classList.add("hidden");$("adminPostComposer").classList.add("hidden");const target=usersCache.find(x=>x.id===uid);
+ mode="personal";activeUid=uid;activeConv=convId(me.uid,uid);$("audioCallBtn").classList.remove("hidden");$("videoCallBtn").classList.remove("hidden");openPane();stopListen();$("communityPosts").classList.add("hidden");$("adminPostComposer").classList.add("hidden");
  $("chatTitle").textContent=target?target.name:"Personal Chat";$("targetAvatar").textContent=initials(target&&target.name);$("chatSubtitle").textContent="Private conversation";$("messageInput").placeholder="Type a private message…";$("sendForm").classList.remove("hidden");status("");renderList();
  try{
   const ref=db.collection("conversations").doc(activeConv),snap=await ref.get();
