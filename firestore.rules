@@ -33,14 +33,14 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() >= 2
         && (!('about' in request.resource.data) || (request.resource.data.about is string && request.resource.data.about.size() <= 140))
         && (!('avatarUrl' in request.resource.data) || (request.resource.data.avatarUrl is string && request.resource.data.avatarUrl.size() <= 2000))
-        && (!('verifiedAdmin' in request.resource.data) || (isAdmin() && request.resource.data.verifiedAdmin == true))
+        && (!('verifiedAdmin' in request.resource.data) || request.resource.data.verifiedAdmin == false || (isAdmin() && request.resource.data.verifiedAdmin == true))
         && (!('username' in request.resource.data) || (request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')));
       allow update: if signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','username','about','avatarUrl','verifiedAdmin','updatedAt'])
         && request.resource.data.name is string && request.resource.data.name.size() >= 2
         && (!('about' in request.resource.data) || (request.resource.data.about is string && request.resource.data.about.size() <= 140))
         && (!('avatarUrl' in request.resource.data) || (request.resource.data.avatarUrl is string && request.resource.data.avatarUrl.size() <= 2000))
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verifiedAdmin']) || (isAdmin() && request.resource.data.verifiedAdmin == true))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verifiedAdmin']) || request.resource.data.verifiedAdmin == false || (isAdmin() && request.resource.data.verifiedAdmin == true))
         && (!('username' in request.resource.data) || (request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')));
       allow delete: if isSuperAdmin();
     }
