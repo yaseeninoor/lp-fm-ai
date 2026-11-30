@@ -136,7 +136,7 @@ function renderList(){
  if(!list.children.length)list.innerHTML='<div class="empty">No members found yet.<br>Members appear here after they sign in to NOOR Chat once.</div>';
 }
 async function listenCommunity(){
- mode="community";activeUid=null;activeConv=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");openPane();stopListen();$("communityPosts").classList.remove("hidden");$("adminPostComposer").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));loadCommunityPosts();$("chatTitle").textContent="NOOR Community";$("targetAvatar").textContent="🌐";$("chatSubtitle").textContent="Group conversation · Members";$("messageInput").placeholder="Admin community message…";$("sendForm").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));status("");renderList();
+ mode="community";activeUid=null;activeConv=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");openPane();stopListen();$("communityPosts").classList.remove("hidden");$("adminPostComposer").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));loadCommunityPosts();$("chatTitle").textContent="NOOR Community";$("targetAvatar").textContent="🌐";$("chatSubtitle").textContent="Group conversation · Members";$("messageInput").placeholder="Write a community message…";$("sendForm").classList.toggle("hidden",!profile);status("");renderList();
  unsubscribe=db.collection("communityMessages").orderBy("createdAt","asc").limitToLast(150).onSnapshot(s=>drawMessages(s.docs),e=>status("Could not load messages: "+e.message));
 }
 async function openPersonal(uid){
@@ -413,7 +413,10 @@ auth.onAuthStateChanged(async u=>{
   profile.username=String(cp.username||"").toLowerCase().replace(/^@/,"");profile.avatarUrl=cp.avatarUrl||"";
   if(profile.avatarUrl)$("myAvatar").innerHTML='<img src="'+safe(profile.avatarUrl)+'" alt="">';
   $("myHandle").textContent=(profile.username?"@"+profile.username+" · ":"")+(admin?"Verified admin":"Member");
-  await db.collection("chatProfiles").doc(u.uid).set({name:profile.name,username:profile.username||"",verifiedAdmin:admin,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  const chatProfileUpdate={name:profile.name,verifiedAdmin:admin,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+  // Firestore username rules allow only 3-20 character handles; remove blank legacy values.
+  chatProfileUpdate.username=/^[a-z0-9_]{3,20}$/.test(profile.username)?profile.username:firebase.firestore.FieldValue.delete();
+  await db.collection("chatProfiles").doc(u.uid).set(chatProfileUpdate,{merge:true});
   if(!profile.username){$("usernameInput").value="";$("usernameModal").classList.remove("hidden");}
   await repairDirectoryForAdmin();await loadUsers();watchPresence();startPresence();watchUnreadConversations();loadStatuses();watchIncomingCalls();listenCommunity();
  }catch(e){$("chatList").innerHTML='<div class="blocked">Chat setup could not load. Check Firestore Rules deployment and your account permissions.<br>'+safe(e.message)+'</div>'}
