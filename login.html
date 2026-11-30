@@ -16,6 +16,8 @@
 <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="குறைந்தது 6 எழுத்துகள்"></div>
 <button class="primary" id="submitBtn" type="submit">Login</button>
 <button class="secondary" id="registerBtn" type="button">புதிய இலவச User Account உருவாக்கவும்</button>
+<button class="secondary" id="googleBtn" type="button">Continue with Google</button>
+<p class="hint" style="text-align:center;margin:9px 0">Google sign-in is available after enabling Google provider in Firebase Authentication.</p>
 <button class="secondary" id="forgotBtn" type="button">Password மறந்துவிட்டதா?</button>
 <button class="secondary hidden" id="cancelRegister" type="button">Login-க்கு திரும்பு</button>
 </form>
@@ -77,6 +79,29 @@ $("authForm").addEventListener("submit",async e=>{e.preventDefault();if(busy)ret
   location.assign(role==="admin"||role==="superadmin"?"admin/index.html":"chat.html");
  }
  }catch(e){msg(e.code==="role-denied"?e.message:friendly(e))}finally{busy=false;submit.disabled=false}});
+async function ensureGoogleProfile(user){
+ const userRef=db.collection("users").doc(user.uid),profileRef=db.collection("chatProfiles").doc(user.uid);
+ const userSnap=await userRef.get();
+ const displayName=(user.displayName||user.email||"NOOR Member").trim();
+ if(!userSnap.exists){
+  await userRef.set({uid:user.uid,fullName:displayName,phone:"",email:user.email||"",role:"user",createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+ }
+ await profileRef.set({name:displayName,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+}
+$("googleBtn").onclick=async()=>{
+ const b=$("googleBtn");b.disabled=true;clearMsg();
+ try{
+  const provider=new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({prompt:"select_account"});
+  await auth.signInWithRedirect(provider);
+ }catch(e){msg(friendly(e));b.disabled=false}
+};
+auth.getRedirectResult().then(async result=>{
+ if(result&&result.user){
+  try{await ensureGoogleProfile(result.user);location.replace("chat.html")}
+  catch(e){msg("Google login succeeded, but profile setup failed: "+e.message)}
+ }
+}).catch(e=>msg(friendly(e)));
 // Navigation is performed explicitly after successful registration or sign-in.
 setMode("user");renderForm();
 </script></body></html>
