@@ -241,9 +241,10 @@ async function repairDirectoryForAdmin(){
 async function loadUsers(){
  if(usersUnsubscribe)usersUnsubscribe();
  usersUnsubscribe=db.collection("chatProfiles").onSnapshot(s=>{
-  usersCache=s.docs.map(d=>({id:d.id,name:d.data().name||"Member",username:d.data().username||"",avatarUrl:d.data().avatarUrl||"",verifiedAdmin:d.data().verifiedAdmin===true}))
+  usersCache=s.docs.map(d=>{const p=d.data()||{};return {id:d.id,name:p.name||"Member",username:String(p.username||"").toLowerCase(),avatarUrl:p.avatarUrl||"",verifiedAdmin:p.verifiedAdmin===true}})
    .sort((a,b)=>a.name.localeCompare(b.name));
   renderList();
+  console.info("NOOR directory loaded:",usersCache.length,"profiles");
  },e=>{
   console.error("NOOR member directory failed:",e);
   $("chatList").innerHTML='<div class="blocked">Could not load member directory: '+safe(e.message)+'<br>Check that the latest Firestore Rules are published.</div>';
@@ -287,11 +288,17 @@ $("searchInput").oninput=()=>{
   const handle=normalizeHandle(raw);
   if(!validHandle(handle))return;
   try{
-   const mapping=await db.collection("usernames").doc(handle).get();
-   if(!mapping.exists){status("No member found for @"+handle);return}
-   const uid=mapping.data().uid;
-   if(uid===me.uid){status("This is your own username.");return}
-   await openPersonal(uid);
+   // Resolve usernames from the public chatProfiles directory.
+   // Older profiles may not have a matching usernames/{handle} index document.
+   const matches=await db.collection("chatProfiles").where("username","==",handle).limit(2).get();
+   if(matches.empty){status("No member found for @"+handle);return}
+   const member=matches.docs.find(d=>d.id!==me.uid);
+   if(!member){status("This is your own username.");return}
+   const d=member.data()||{};
+   const existing=usersCache.find(x=>x.id===member.id);
+   if(!existing)usersCache.push({id:member.id,name:d.name||"Member",username:d.username||"",avatarUrl:d.avatarUrl||"",verifiedAdmin:d.verifiedAdmin===true});
+   renderList();
+   await openPersonal(member.id);
   }catch(e){status("Username lookup failed: "+e.message)}
  },450);
 };
