@@ -3,9 +3,13 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function role() {
-      return signedIn() && request.auth.token.role is string ? request.auth.token.role :
-        (signedIn() && request.auth.token.superadmin == true ? 'superadmin' :
-        (signedIn() && request.auth.token.admin == true ? 'admin' : 'user'));
+      return !signedIn() ? 'user' :
+        (request.auth.token.role is string ? request.auth.token.role :
+        (request.auth.token.superadmin == true ? 'superadmin' :
+        (request.auth.token.admin == true ? 'admin' :
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin','superadmin']
+          ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role : 'user'))));
     }
     function isAdmin() { return role() in ['admin', 'superadmin']; }
     function isSuperAdmin() { return role() == 'superadmin'; }
@@ -28,15 +32,19 @@ service cloud.firestore {
 
     match /chatProfiles/{uid} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.auth.uid == uid
+      allow create: if signedIn()
+        && (request.auth.uid == uid || isAdmin())
         && request.resource.data.keys().hasOnly(['name','username','about','avatarUrl','verifiedAdmin','updatedAt'])
+        && (request.auth.uid == uid || (!('verifiedAdmin' in request.resource.data) || request.resource.data.verifiedAdmin == false || isAdmin()))
         && request.resource.data.name is string && request.resource.data.name.size() >= 2
         && (!('about' in request.resource.data) || (request.resource.data.about is string && request.resource.data.about.size() <= 140))
         && (!('avatarUrl' in request.resource.data) || (request.resource.data.avatarUrl is string && request.resource.data.avatarUrl.size() <= 2000))
         && (!('verifiedAdmin' in request.resource.data) || request.resource.data.verifiedAdmin == false || (isAdmin() && request.resource.data.verifiedAdmin == true))
         && (!('username' in request.resource.data) || (request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')));
-      allow update: if signedIn() && request.auth.uid == uid
+      allow update: if signedIn()
+        && (request.auth.uid == uid || isAdmin())
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','username','about','avatarUrl','verifiedAdmin','updatedAt'])
+        && (request.auth.uid == uid || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['username','about','avatarUrl']) || isAdmin())
         && request.resource.data.name is string && request.resource.data.name.size() >= 2
         && (!('about' in request.resource.data) || (request.resource.data.about is string && request.resource.data.about.size() <= 140))
         && (!('avatarUrl' in request.resource.data) || (request.resource.data.avatarUrl is string && request.resource.data.avatarUrl.size() <= 2000))
