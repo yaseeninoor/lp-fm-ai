@@ -64,6 +64,17 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Lightweight online / last-seen presence for the signed-in member directory.
+    match /presence/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['online','lastSeen','name'])
+        && request.resource.data.online is bool
+        && request.resource.data.lastSeen is timestamp
+        && request.resource.data.name is string;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
     match /chatBlocks/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if isAdmin() && request.resource.data.uid == uid && request.resource.data.blockedBy == request.auth.uid;
