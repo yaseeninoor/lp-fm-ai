@@ -23,7 +23,7 @@
  <section class="chatpane hidden" id="chatPane">
   <header class="chathead"><button class="iconbtn backbtn" id="backBtn" aria-label="Back to chats">‹</button><div class="avatar" id="targetAvatar">N</div><button type="button" id="groupInfoBtn" class="group-info-trigger" style="border:0;background:transparent;text-align:left;padding:0;color:inherit"><b id="chatTitle">NOOR Community</b><small id="chatSubtitle" style="display:block">Community conversation</small></button><div class="right"><button class="iconbtn hidden" id="audioCallBtn" title="Audio call">📞</button><button class="iconbtn hidden" id="videoCallBtn" title="Video call">📹</button><button class="iconbtn" id="refreshBtn" title="Refresh">↻</button></div></header>
   <div class="messages" id="messages"><div id="communityPosts" class="postzone hidden"></div><div id="chatMessages"><div class="empty">Select a conversation to start chatting.</div></div></div>
-  <div class="composerwrap"><div id="chatUploadProgress" class="upload-progress" hidden><span class="upload-label">Uploading…</span><span class="upload-percent">0%</span><div class="track"><div class="fill"></div></div></div><div id="adminPostComposer" class="postcomposer hidden"><h4>📢 Admin Community Post</h4><input id="postTitle" maxlength="160" placeholder="Post title (optional)" style="width:100%;height:38px;border:1px solid #e0e8e2;border-radius:8px;padding:0 10px;margin-bottom:7px"><textarea id="postBody" maxlength="10000" placeholder="Write an announcement or community post…"></textarea><div class="posttools"><input id="postFile" type="file" accept="image/*,video/*,audio/*,application/pdf"><button class="postbtn" id="publishPost" type="button">Publish post</button></div><div class="poststatus" id="postStatus"></div><div id="postUploadProgress" class="upload-progress" hidden><span class="upload-label">Uploading…</span><span class="upload-percent">0%</span><div class="track"><div class="fill"></div></div></div></div><div class="status" id="status" role="status"></div><form class="composer" id="sendForm"><div style="position:relative"><button class="iconbtn" id="attachBtn" type="button" title="Attach" style="color:#547468">＋</button><div id="attachMenu" class="menu-pop hidden" style="left:0;right:auto;bottom:52px;top:auto;width:190px"><button type="button" data-kind="image">🖼 Photos</button><button type="button" data-kind="video">🎬 Videos</button><button type="button" data-kind="document">📄 Documents / PDF</button><button type="button" data-kind="audio">🎵 Audio</button><button type="button" id="shareContact">👤 Contact</button></div></div><input id="fileInput" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.vcf" hidden><input id="messageInput" maxlength="2000" autocomplete="off" placeholder="Type a message…" ><button class="send" type="submit" aria-label="Send message">➤</button></form></div>
+  <div class="composerwrap"><div id="chatUploadProgress" class="upload-progress" hidden><span class="upload-label">Uploading…</span><span class="upload-percent">0%</span><div class="track"><div class="fill"></div></div></div><div id="adminPostComposer" class="postcomposer hidden"><h4>📢 Admin Community Post</h4><div style="border:1px solid #d8e8df;border-radius:10px;padding:10px;margin:0 0 12px"><b>WhatsApp History Import</b><p style="font-size:12px;margin:5px 0;color:#668074">Admin only · Import the exported WhatsApp ZIP or _chat.txt into this group. Re-imports update the same message IDs instead of duplicating them.</p><input id="whatsappImportFile" type="file" accept=".zip,.txt,text/plain,application/zip"><button id="whatsappImportBtn" type="button" class="postbtn" style="margin-top:8px">Import WhatsApp history</button><div id="whatsappImportStatus" class="poststatus" aria-live="polite"></div></div><input id="postTitle" maxlength="160" placeholder="Post title (optional)" style="width:100%;height:38px;border:1px solid #e0e8e2;border-radius:8px;padding:0 10px;margin-bottom:7px"><textarea id="postBody" maxlength="10000" placeholder="Write an announcement or community post…"></textarea><div class="posttools"><input id="postFile" type="file" accept="image/*,video/*,audio/*,application/pdf"><button class="postbtn" id="publishPost" type="button">Publish post</button></div><div class="poststatus" id="postStatus"></div><div id="postUploadProgress" class="upload-progress" hidden><span class="upload-label">Uploading…</span><span class="upload-percent">0%</span><div class="track"><div class="fill"></div></div></div></div><div class="status" id="status" role="status"></div><form class="composer" id="sendForm"><div style="position:relative"><button class="iconbtn" id="attachBtn" type="button" title="Attach" style="color:#547468">＋</button><div id="attachMenu" class="menu-pop hidden" style="left:0;right:auto;bottom:52px;top:auto;width:190px"><button type="button" data-kind="image">🖼 Photos</button><button type="button" data-kind="video">🎬 Videos</button><button type="button" data-kind="document">📄 Documents / PDF</button><button type="button" data-kind="audio">🎵 Audio</button><button type="button" id="shareContact">👤 Contact</button></div></div><input id="fileInput" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.vcf" hidden><input id="messageInput" maxlength="2000" autocomplete="off" placeholder="Type a message…" ><button class="send" type="submit" aria-label="Send message">➤</button></form></div>
  </section>
 </main>
 </div>
@@ -32,6 +32,7 @@
  <b id="incomingCallTitle">Incoming NOOR call</b><p id="incomingCallType" style="margin:8px 0 14px;color:#b9d4c7">Incoming audio call</p>
  <div style="display:flex;gap:10px"><button id="acceptCallBtn" type="button" style="flex:1;padding:12px;border:0;border-radius:12px;background:#20c878;color:#073b27;font-weight:700">Accept</button><button id="rejectCallBtn" type="button" style="flex:1;padding:12px;border:0;border-radius:12px;background:#39443e;color:white;font-weight:700">Reject</button></div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
@@ -67,12 +68,12 @@ function drawMessages(docs){
  if(!docs.length){box.innerHTML='<div class="empty">இன்னும் செய்திகள் இல்லை.<br>முதல் செய்தியை அனுப்புங்கள் 👋</div>';return}
  const day=document.createElement("div");day.className="daylabel";day.textContent="Messages";box.appendChild(day);
  docs.forEach(doc=>{
-  const m=doc.data(),mine=m.uid===me.uid,el=document.createElement("div");
-  el.className="bubble"+(mine?" mine":"");
+  const m=doc.data(),imported=m.importedFromWhatsApp===true,mine=m.uid===me.uid&&!imported,el=document.createElement("div");
+  el.className="bubble"+(mine?" mine":"")+(imported?" imported-wa":"");
   const tm=m.createdAt&&m.createdAt.toDate?m.createdAt.toDate().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"Sending…";
   const readBy=Array.isArray(m.readBy)?m.readBy:[];
   const receipt=mine?(readBy.some(x=>x!==me.uid)?" · ✓✓":" · ✓"):"";
-  if(mode==="community"&&!mine){const author=document.createElement("div");author.className="meta";author.textContent=m.name||"Member";el.appendChild(author)}
+  if(mode==="community"&&(!mine||imported)){const author=document.createElement("div");author.className="meta";author.textContent=(m.name||"Member")+(imported?" · WhatsApp import":"");el.appendChild(author)}
   if(m.text){const body=document.createElement("div");body.textContent=m.text;el.appendChild(body)}
   if(m.attachmentUrl){
    const type=m.attachmentType||"",url=m.attachmentUrl;
@@ -152,8 +153,8 @@ function renderList(){
  document.querySelectorAll("#mobileNav [data-nav]").forEach(x=>x.classList.toggle("active",x.dataset.nav===(filter==="community"?"community":filter==="people"?"people":"all")));
  const q=$("searchInput").value.trim().toLowerCase(),list=$("chatList");list.innerHTML="";
  const community=document.createElement("button");community.className="chatitem"+(mode==="community"?" active":"");community.dataset.kind="community";
- community.innerHTML='<div class="avatar">🌐</div><div class="chatdetails"><div class="chatline"><b>NOOR Community</b><time>Group</time></div><span class="preview">அனைத்து உறுப்பினர்களுக்குமான பொதுக் குழு</span></div><span class="tag">GROUP</span>';
- community.onclick=()=>listenCommunity();if(filter!=="people"&&(!q||"noor community group".includes(q)))list.appendChild(community);
+ community.innerHTML='<div class="avatar">🌸</div><div class="chatdetails"><div class="chatline"><b>EMS Global Community</b><time>Group</time></div><span class="preview">அனைத்து உறுப்பினர்களும் பதிவிடலாம்</span></div><span class="tag">GROUP</span>';
+ community.onclick=()=>listenCommunity();if(filter!=="people"&&(!q||"ems global community group".includes(q)))list.appendChild(community);
  usersCache.filter(u=>u.id!==me.uid&&(String(u.name||"").toLowerCase().includes(q)||("@"+String(u.username||"")).toLowerCase().includes(q))).forEach(u=>{
   if(filter==="community")return;
   const displayName=String(u.name||"").trim()||"NOOR Member";
@@ -168,7 +169,7 @@ function renderList(){
  if(!list.children.length)list.innerHTML='<div class="empty">No member profiles are available yet.<br>Ask members to sign in once, or run the admin directory repair to add existing accounts.</div>';
 }
 async function listenCommunity(){
- mode="community";activeUid=null;activeConv=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");$("groupInfoBtn").classList.remove("hidden");openPane();stopListen();$("communityPosts").classList.remove("hidden");$("adminPostComposer").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));loadCommunityPosts();$("chatTitle").textContent="NOOR Community";$("targetAvatar").textContent="🌐";$("chatSubtitle").textContent="Group conversation · "+usersCache.length+" members";$("messageInput").placeholder="Write a community message…";$("sendForm").classList.remove("hidden");$("messageInput").disabled=false;$("messageInput").readOnly=false;status("");renderList();renderGroupMembers();
+ mode="community";activeUid=null;activeConv=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");$("groupInfoBtn").classList.remove("hidden");openPane();stopListen();$("communityPosts").classList.remove("hidden");$("adminPostComposer").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));loadCommunityPosts();$("chatTitle").textContent="🌸 EMS Global Community 🌸";$("targetAvatar").textContent="🌸";$("chatSubtitle").textContent="Group conversation · "+usersCache.length+" members";$("messageInput").placeholder="Write a community message…";$("sendForm").classList.remove("hidden");$("messageInput").disabled=false;$("messageInput").readOnly=false;status("");renderList();renderGroupMembers();
  unsubscribe=db.collection("communityMessages").orderBy("createdAt","asc").limitToLast(150).onSnapshot(s=>drawMessages(s.docs),e=>status("Could not load messages: "+e.message));
 }
 async function openPersonal(uid){
@@ -224,6 +225,52 @@ async function deletePost(id){
  if(!confirm("இந்த Community Post-ஐ நீக்கவா?"))return;
  try{await db.collection("channelPosts").doc(id).delete();status("Post deleted.")}catch(e){status("Delete failed: "+e.message)}
 }
+
+function parseWhatsAppExport(raw){
+ const lines=String(raw||"").replace(/^\uFEFF/,"").split(/\r?\n/);
+ const re=/^\[([0-9]{1,2})\/([0-9]{1,2})\/([0-9]{4}), ([0-9]{1,2}):([0-9]{2}):([0-9]{2})\] (.*?): ?(.*)$/;
+ const out=[];let current=null;
+ for(const rawLine of lines){
+  const line=rawLine.replace(/^[\u200e\u200f\u202a-\u202e]+/,"");
+  const m=line.match(re);
+  if(m){
+   if(current&&current.text.trim())out.push(current);
+   current={name:String(m[7]||"WhatsApp member").trim().slice(0,120),text:String(m[8]||""),date:new Date(Number(m[3]),Number(m[2])-1,Number(m[1]),Number(m[4]),Number(m[5]),Number(m[6]))};
+  }else if(current){current.text+=(current.text?"\n":"")+line}
+ }
+ if(current&&current.text.trim())out.push(current);
+ return out.filter(x=>!Number.isNaN(x.date.getTime()));
+}
+$("whatsappImportBtn").onclick=async()=>{
+ const input=$("whatsappImportFile"),hint=$("whatsappImportStatus"),btn=$("whatsappImportBtn"),file=input.files&&input.files[0];
+ if(!file){hint.textContent="Choose the WhatsApp ZIP or _chat.txt file first.";return}
+ if(!profile||!["admin","superadmin"].includes(profile.role)){hint.textContent="Only admins can import group history.";return}
+ btn.disabled=true;let imported=0;
+ try{
+  hint.textContent="Reading export…";let raw="";
+  if(file.name.toLowerCase().endsWith(".zip")){
+   if(!window.JSZip)throw new Error("ZIP reader did not load. Refresh and try again.");
+   const zip=await JSZip.loadAsync(file),entry=Object.keys(zip.files).find(n=>n.endsWith("_chat.txt"))||Object.keys(zip.files).find(n=>n.toLowerCase().endsWith(".txt"));
+   if(!entry)throw new Error("No WhatsApp _chat.txt file found in this ZIP.");
+   raw=await zip.files[entry].async("string");
+  }else raw=await file.text();
+  const records=parseWhatsAppExport(raw);
+  if(!records.length)throw new Error("No WhatsApp messages were recognized.");
+  hint.textContent="Found "+records.length+" messages. Importing…";
+  for(let start=0;start<records.length;start+=400){
+   const batch=db.batch(),part=records.slice(start,start+400);
+   part.forEach((m,j)=>{
+    const index=start+j,sourceId="wa_"+String(index).padStart(7,"0"),ref=db.collection("communityMessages").doc(sourceId);
+    batch.set(ref,{uid:me.uid,name:m.name,text:m.text.slice(0,2000),readBy:[me.uid],createdAt:firebase.firestore.Timestamp.fromDate(m.date),importedFromWhatsApp:true,sourceId});
+   });
+   await batch.commit();imported+=part.length;hint.textContent="Imported "+imported+" / "+records.length+" messages…";
+  }
+  hint.textContent="Import complete: "+imported+" messages added. Re-importing the same export will not duplicate them.";
+  if(mode==="community")listenCommunity();
+ }catch(e){hint.textContent="Import failed: "+(e.message||e);status("WhatsApp import failed: "+(e.message||e))}
+ finally{btn.disabled=false}
+};
+
 $("publishPost").onclick=async()=>{
  const title=$("postTitle").value.trim(),body=$("postBody").value.trim(),file=$("postFile").files[0],hint=$("postStatus"),btn=$("publishPost");
  if(!body&&!file){hint.textContent="Write a post or select a file.";return}
