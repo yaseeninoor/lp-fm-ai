@@ -436,20 +436,28 @@ auth.onAuthStateChanged(async u=>{
  if(!u){location.replace("login.html");return}
  me=u;
  try{
-  const snap=await db.collection("users").doc(u.uid).get(),p=snap.exists?snap.data():{},claims=(await u.getIdTokenResult()).claims||{},storedRole=["admin","superadmin"].includes(p.role)?p.role:"user",claimRole=claims.superadmin===true?"superadmin":claims.admin===true?"admin":null;
-  profile={name:p.fullName||u.displayName||"Member",role:storedRole!=="user"?storedRole:(claimRole||"user")};const admin=["admin","superadmin"].includes(profile.role);$("adminPostComposer").classList.toggle("hidden",!admin);$("adminMenuLink").classList.toggle("hidden",!admin);$("adminStudioLink").classList.toggle("hidden",!admin);
-  $("myName").innerHTML=safe(profile.name)+(["admin","superadmin"].includes(profile.role)?'<span class="verified" title="Verified admin">✓</span>':"");$("myAvatar").textContent=initials(profile.name);
-  const myChat=await db.collection("chatProfiles").doc(u.uid).get();
-  const cp=myChat.exists?(myChat.data()||{}):{};
-  profile.username=String(cp.username||"").toLowerCase().replace(/^@/,"");profile.avatarUrl=cp.avatarUrl||"";
-  if(profile.avatarUrl)$("myAvatar").innerHTML='<img src="'+safe(profile.avatarUrl)+'" alt="">';
-  $("myHandle").textContent=(profile.username?"@"+profile.username+" · ":"")+(admin?"Verified admin":"Member");
-  const chatProfileUpdate={name:profile.name,verifiedAdmin:admin,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
-  // Firestore username rules allow only 3-20 character handles; remove blank legacy values.
-  chatProfileUpdate.username=/^[a-z0-9_]{3,20}$/.test(profile.username)?profile.username:firebase.firestore.FieldValue.delete();
-  await db.collection("chatProfiles").doc(u.uid).set(chatProfileUpdate,{merge:true});
-  if(!profile.username){$("usernameInput").value="";$("usernameModal").classList.remove("hidden");}
-  await repairDirectoryForAdmin();await loadUsers();watchPresence();startPresence();watchUnreadConversations();loadStatuses();watchIncomingCalls();listenCommunity();
+  // Load the basic account first; a profile sync failure must not leave the chat list stuck.
+  let p={},claims={};
+  try{const snap=await db.collection("users").doc(u.uid).get();p=snap.exists?(snap.data()||{}):{};}catch(e){console.warn("User profile read:",e.message)}
+  try{claims=(await u.getIdTokenResult()).claims||{}}catch(e){console.warn("Token claims:",e.message)}
+  const storedRole=["admin","superadmin"].includes(p.role)?p.role:"user",claimRole=claims.superadmin===true?"superadmin":claims.admin===true?"admin":null;
+  profile={name:p.fullName||u.displayName||u.email||"Member",role:storedRole!=="user"?storedRole:(claimRole||"user"),username:"",avatarUrl:""};
+  const admin=["admin","superadmin"].includes(profile.role);
+  $("adminPostComposer").classList.toggle("hidden",!admin);$("adminMenuLink").classList.toggle("hidden",!admin);$("adminStudioLink").classList.toggle("hidden",!admin);
+  $("myName").textContent=profile.name;$("myAvatar").textContent=initials(profile.name);$("myHandle").textContent=admin?"Verified admin":"Member";
+  // Start core listeners immediately so one optional feature cannot block all chats.
+  loadUsers();watchPresence();startPresence();watchUnreadConversations();loadStatuses();watchIncomingCalls();listenCommunity();
+  try{
+   const myChat=await db.collection("chatProfiles").doc(u.uid).get(),cp=myChat.exists?(myChat.data()||{}):{};
+   profile.username=String(cp.username||"").toLowerCase().replace(/^@/,"");profile.avatarUrl=cp.avatarUrl||"";
+   if(profile.avatarUrl)$("myAvatar").innerHTML='<img src="'+safe(profile.avatarUrl)+'" alt="">';
+   $("myHandle").textContent=(profile.username?"@"+profile.username+" · ":"")+(admin?"Verified admin":"Member");
+   const update={name:profile.name,verifiedAdmin:admin,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+   if(/^[a-z0-9_]{3,20}$/.test(profile.username))update.username=profile.username;
+   await db.collection("chatProfiles").doc(u.uid).set(update,{merge:true});
+   if(!profile.username){$("usernameInput").value="";$("usernameModal").classList.remove("hidden");}
+  }catch(e){console.warn("Optional chat profile sync:",e.message);status("Profile sync notice: "+e.message)}
+  try{await repairDirectoryForAdmin()}catch(e){console.warn("Directory repair:",e.message)}
  }catch(e){$("chatList").innerHTML='<div class="blocked">Chat setup could not load. Check Firestore Rules deployment and your account permissions.<br>'+safe(e.message)+'</div>'}
 });
 </script>
