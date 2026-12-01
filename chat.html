@@ -148,7 +148,7 @@ $("closeMemberSearch").onclick=()=>$("memberSearchModal").classList.add("hidden"
 $("memberSearchInput").addEventListener("input",()=>renderGroupMembers($("memberSearchInput").value));
 $("viewAllMembers").onclick=()=>{$("memberSearchInput").value="";renderGroupMembers();$("memberSearchModal").classList.remove("hidden")};
 $("groupScrollMembers").onclick=()=>$("groupMemberPreview").scrollIntoView({behavior:"smooth",block:"start"});
-\nfunction renderList(){
+function renderList(){
  document.querySelectorAll("#mobileNav [data-nav]").forEach(x=>x.classList.toggle("active",x.dataset.nav===(filter==="community"?"community":filter==="people"?"people":"all")));
  const q=$("searchInput").value.trim().toLowerCase(),list=$("chatList");list.innerHTML="";
  const community=document.createElement("button");community.className="chatitem"+(mode==="community"?" active":"");community.dataset.kind="community";
