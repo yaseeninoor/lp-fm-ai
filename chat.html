@@ -261,7 +261,7 @@ $("whatsappImportBtn").onclick=async()=>{
    const batch=db.batch(),part=records.slice(start,start+400);
    part.forEach((m,j)=>{
     const index=start+j,sourceId="wa_"+String(index).padStart(7,"0"),ref=db.collection("communityMessages").doc(sourceId);
-    batch.set(ref,{uid:me.uid,name:m.name,text:m.text.slice(0,2000),readBy:[me.uid],createdAt:firebase.firestore.Timestamp.fromDate(m.date),importedFromWhatsApp:true,sourceId});
+    batch.set(ref,{uid:me.uid,name:m.name,text:m.text.slice(0,10000),readBy:[me.uid],createdAt:firebase.firestore.Timestamp.fromDate(m.date),importedFromWhatsApp:true,sourceId});
    });
    await batch.commit();imported+=part.length;hint.textContent="Imported "+imported+" / "+records.length+" messages…";
   }
