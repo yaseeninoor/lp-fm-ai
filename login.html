@@ -54,6 +54,7 @@ async function roleOf(user){
  return claims.superadmin===true?"superadmin":claims.admin===true?"admin":"user";
 }
 $("authForm").addEventListener("submit",async e=>{e.preventDefault();if(busy)return;busy=true;const submit=$("submitBtn");submit.disabled=true;clearMsg();try{
+ await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
  const email=$("email").value.trim().toLowerCase(),password=$("password").value;
  if(registering){
   if(mode!=="user")throw new Error("புதிய கணக்குகள் User வகையில் மட்டுமே உருவாக்கலாம்.");
@@ -104,6 +105,7 @@ async function ensureGoogleProfile(user){
 $("googleBtn").onclick=async()=>{
  const b=$("googleBtn");b.disabled=true;clearMsg();
  try{
+  await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
   const provider=new firebase.auth.GoogleAuthProvider();
   provider.setCustomParameters({prompt:"select_account"});
   await auth.signInWithRedirect(provider);
@@ -115,6 +117,14 @@ auth.getRedirectResult().then(async result=>{
   catch(e){msg("Google login succeeded, but profile setup failed: "+e.message)}
  }
 }).catch(e=>msg(friendly(e)));
+// Restore an existing secure session instead of asking the member to log in again.
+auth.onAuthStateChanged(async user=>{
+ if(!user||busy)return;
+ try{
+  const role=await roleOf(user);
+  location.replace(role==="admin"||role==="superadmin"?"admin/index.html":"chat.html");
+ }catch(e){console.warn("Existing session check deferred:",e.code||e.message)}
+});
 // Navigation is performed explicitly after successful registration or sign-in.
 setMode("user");renderForm();
 </script></body></html>
