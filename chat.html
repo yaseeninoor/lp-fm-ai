@@ -170,7 +170,7 @@ function renderList(){
 }
 async function listenCommunity(){
  mode="community";activeUid=null;activeConv=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");$("groupInfoBtn").classList.remove("hidden");openPane();stopListen();$("communityPosts").classList.remove("hidden");$("adminPostComposer").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));loadCommunityPosts();$("chatTitle").textContent="🌸 EMS Global Community 🌸";$("targetAvatar").textContent="🌸";$("chatSubtitle").textContent="Group conversation · "+usersCache.length+" members";$("messageInput").placeholder="Write a community message…";$("sendForm").classList.remove("hidden");$("messageInput").disabled=false;$("messageInput").readOnly=false;status("");renderList();renderGroupMembers();
- unsubscribe=db.collection("communityMessages").orderBy("createdAt","asc").limitToLast(150).onSnapshot(s=>drawMessages(s.docs),e=>status("Could not load messages: "+e.message));
+ unsubscribe=db.collection("communityMessages").orderBy("createdAt","asc").limitToLast(5000).onSnapshot(s=>drawMessages(s.docs),e=>status("Could not load messages: "+e.message));
 }
 async function openPersonal(uid){
  if(!uid||uid===me.uid){status("Choose another member to start a private chat.");return}
