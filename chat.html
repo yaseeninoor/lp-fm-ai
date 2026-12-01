@@ -133,10 +133,10 @@ function renderList(){
   b.innerHTML='<div class="avatar">'+(u.avatarUrl?'<img src="'+safe(u.avatarUrl)+'" alt="">':safe(initials(displayName)))+'</div><div class="chatdetails"><div class="chatline"><b>'+safe(displayName)+(u.verifiedAdmin?'<span class="verified" title="Verified admin">✓</span>':'')+'</b><time>Member</time></div><span class="preview">'+(handle?'@'+safe(handle):'Username not set')+' · Tap to chat</span><span>'+seenLabel+'</span></div>'+(unreadCounts[u.id]?'<span class="unread-badge">'+unreadCounts[u.id]+'</span>':'');
   b.onclick=()=>openPersonal(u.id);list.appendChild(b);
  });
- if(!list.children.length)list.innerHTML='<div class="empty">No members found yet.<br>Members appear here after they sign in to NOOR Chat once.</div>';
+ if(!list.children.length)list.innerHTML='<div class="empty">No member profiles are available yet.<br>Ask members to sign in once, or run the admin directory repair to add existing accounts.</div>';
 }
 async function listenCommunity(){
- mode="community";activeUid=null;activeConv=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");openPane();stopListen();$("communityPosts").classList.remove("hidden");$("adminPostComposer").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));loadCommunityPosts();$("chatTitle").textContent="NOOR Community";$("targetAvatar").textContent="🌐";$("chatSubtitle").textContent="Group conversation · Members";$("messageInput").placeholder="Write a community message…";$("sendForm").classList.toggle("hidden",!profile);status("");renderList();
+ mode="community";activeUid=null;activeConv=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");openPane();stopListen();$("communityPosts").classList.remove("hidden");$("adminPostComposer").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));loadCommunityPosts();$("chatTitle").textContent="NOOR Community";$("targetAvatar").textContent="🌐";$("chatSubtitle").textContent="Group conversation · Members";$("messageInput").placeholder="Write a community message…";$("sendForm").classList.remove("hidden");$("messageInput").disabled=false;status("");renderList();
  unsubscribe=db.collection("communityMessages").orderBy("createdAt","asc").limitToLast(150).onSnapshot(s=>drawMessages(s.docs),e=>status("Could not load messages: "+e.message));
 }
 async function openPersonal(uid){
@@ -279,7 +279,7 @@ async function repairDirectoryForAdmin(){
    const name=String(p.fullName||p.name||old.name||fallback||"Member").trim();
    const username=String(old.username||p.username||"").trim().toLowerCase().replace(/^@/,"");
    const isVerified=["admin","superadmin"].includes(p.role)||old.verifiedAdmin===true;
-   batch.set(ref,{name,username,verifiedAdmin:isVerified,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+   const patch={name,verifiedAdmin:isVerified,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};if(/^[a-z0-9_]{3,20}$/.test(username))patch.username=username;batch.set(ref,patch,{merge:true});
    count++;ops++;
    if(ops>=batchLimit){await batch.commit();batch=db.batch();ops=0}
   }
@@ -313,7 +313,7 @@ $("sendForm").onsubmit=async e=>{
   const blocked=await db.collection("chatBlocks").doc(me.uid).get();
   if(blocked.exists&&!["admin","superadmin"].includes(profile.role)){status("Your chat access is paused. Please contact an administrator.");return}
   let attachmentUrl="",attachmentName="",attachmentType="";if(file){if(file.size>50*1024*1024)throw new Error("Maximum attachment size is 50 MB.");attachmentName=file.name;attachmentType=file.type||"application/octet-stream";const path="noor-chat-media/"+me.uid+"/"+Date.now()+"_"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");attachmentUrl=await uploadWithProgress(file,path,"chatUploadProgress","Uploading "+file.name+"…")}
-  const payload={uid:me.uid,name:profile.name||me.displayName||"Member",text:message,readBy:[me.uid],createdAt:firebase.firestore.FieldValue.serverTimestamp(),...(file?{attachmentUrl,attachmentName,attachmentType}:{}),...(selectedContact?{contact:selectedContact}:{})};
+  const payload={uid:me.uid,name:(profile&&profile.name)||me.displayName||"Member",text:message,readBy:[me.uid],createdAt:firebase.firestore.FieldValue.serverTimestamp(),...(file?{attachmentUrl,attachmentName,attachmentType}:{}),...(selectedContact?{contact:selectedContact}:{})};
   if(mode==="community")await db.collection("communityMessages").add(payload);
   else{if(!activeConv)throw new Error("Select a person first.");const ref=db.collection("conversations").doc(activeConv);await ref.collection("messages").add(payload);await ref.update({updatedAt:firebase.firestore.FieldValue.serverTimestamp(),lastMessage:message||(file?"📎 "+file.name:""),lastMessageAt:firebase.firestore.FieldValue.serverTimestamp(),lastSenderId:me.uid})}
   $("messageInput").value="";$("fileInput").value="";selectedContact=null;status("");hideUploadProgress("chatUploadProgress");
