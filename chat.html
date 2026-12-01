@@ -326,7 +326,11 @@ async function loadUsers(){
   console.info("NOOR directory loaded:",usersCache.length,"profiles");
  },e=>{
   console.error("NOOR member directory failed:",e);
-  $("chatList").innerHTML='<div class="blocked">Could not load member directory: '+safe(e.message)+'<br>Check that the latest Firestore Rules are published.</div>';
+  // Keep the Community entry usable even when the member directory is denied/offline.
+  renderList();
+  const note=document.createElement("div");note.className="blocked";
+  note.textContent="Member list unavailable: "+(e.message||"Firestore access error")+". Community group can still be opened.";
+  $("chatList").appendChild(note);
  });
 }
 async function deleteMessage(id){
@@ -445,6 +449,8 @@ auth.onAuthStateChanged(async u=>{
   const admin=["admin","superadmin"].includes(profile.role);
   $("adminPostComposer").classList.toggle("hidden",!admin);$("adminMenuLink").classList.toggle("hidden",!admin);$("adminStudioLink").classList.toggle("hidden",!admin);
   $("myName").textContent=profile.name;$("myAvatar").textContent=initials(profile.name);$("myHandle").textContent=admin?"Verified admin":"Member";
+  // Render the Community group immediately; do not wait for the directory listener.
+  renderList();
   // Start core listeners immediately so one optional feature cannot block all chats.
   loadUsers();watchPresence();startPresence();watchUnreadConversations();loadStatuses();watchIncomingCalls();listenCommunity();
   try{
