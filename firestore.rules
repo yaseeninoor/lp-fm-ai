@@ -103,7 +103,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid','name','text','readBy','createdAt','importedFromWhatsApp','sourceId'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name is string && request.resource.data.text is string
-        && request.resource.data.text.size() <= 2000
+        && request.resource.data.text.size() <= 10000
         && request.resource.data.readBy is list && request.auth.uid in request.resource.data.readBy
         && request.resource.data.createdAt is timestamp
         && request.resource.data.importedFromWhatsApp == true
