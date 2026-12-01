@@ -136,7 +136,7 @@ function renderGroupMembers(query=""){
  $("memberSearchList").innerHTML="";filtered.forEach(u=>$("memberSearchList").appendChild(groupMemberRow(u)));
  if(!filtered.length){const empty=document.createElement("p");empty.className="hint";empty.textContent="No members found."; $("memberSearchList").appendChild(empty)}
 }
-function openGroupInfo(){renderGroupMembers();$("groupInfoModal").classList.remove("hidden")}
+function openGroupInfo(){if(!me){status("Please sign in again.");return}renderGroupMembers();$("groupInfoModal").classList.remove("hidden")}
 $("groupInfoBtn").onclick=()=>{if(mode==="community")openGroupInfo()};
 $("closeGroupInfo").onclick=()=>$("groupInfoModal").classList.add("hidden");
 $("groupSearchOpen").onclick=$("groupSearchOpen2").onclick=()=>{$("memberSearchInput").value="";renderGroupMembers();$("memberSearchModal").classList.remove("hidden");$("memberSearchInput").focus()};
@@ -164,7 +164,7 @@ $("groupScrollMembers").onclick=()=>$("groupMemberPreview").scrollIntoView({beha
  if(!list.children.length)list.innerHTML='<div class="empty">No member profiles are available yet.<br>Ask members to sign in once, or run the admin directory repair to add existing accounts.</div>';
 }
 async function listenCommunity(){
- mode="community";activeUid=null;activeConv=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");openPane();stopListen();$("communityPosts").classList.remove("hidden");$("adminPostComposer").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));loadCommunityPosts();$("chatTitle").textContent="NOOR Community";$("targetAvatar").textContent="🌐";$("chatSubtitle").textContent="Group conversation · Members";$("messageInput").placeholder="Write a community message…";$("sendForm").classList.remove("hidden");$("messageInput").disabled=false;status("");renderList();
+ mode="community";activeUid=null;activeConv=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");$("groupInfoBtn").classList.remove("hidden");openPane();stopListen();$("communityPosts").classList.remove("hidden");$("adminPostComposer").classList.toggle("hidden",!profile||!["admin","superadmin"].includes(profile.role));loadCommunityPosts();$("chatTitle").textContent="NOOR Community";$("targetAvatar").textContent="🌐";$("chatSubtitle").textContent="Group conversation · "+usersCache.length+" members";$("messageInput").placeholder="Write a community message…";$("sendForm").classList.remove("hidden");$("messageInput").disabled=false;$("messageInput").readOnly=false;status("");renderList();renderGroupMembers();
  unsubscribe=db.collection("communityMessages").orderBy("createdAt","asc").limitToLast(150).onSnapshot(s=>drawMessages(s.docs),e=>status("Could not load messages: "+e.message));
 }
 async function openPersonal(uid){
@@ -175,7 +175,7 @@ async function openPersonal(uid){
   catch(e){status("Could not find this member: "+e.message);return}
  }
  if(!target){status("This username is not linked to a NOOR member yet.");return}
- mode="personal";activeUid=uid;activeConv=convId(me.uid,uid);$("audioCallBtn").classList.remove("hidden");$("videoCallBtn").classList.remove("hidden");openPane();stopListen();$("communityPosts").classList.add("hidden");$("adminPostComposer").classList.add("hidden");
+ mode="personal";activeUid=uid;activeConv=convId(me.uid,uid);$("groupInfoBtn").classList.add("hidden");$("audioCallBtn").classList.remove("hidden");$("videoCallBtn").classList.remove("hidden");openPane();stopListen();$("communityPosts").classList.add("hidden");$("adminPostComposer").classList.add("hidden");
  $("chatTitle").textContent=target?target.name:"Personal Chat";$("targetAvatar").textContent=initials(target&&target.name);$("chatSubtitle").textContent="Private conversation";$("messageInput").placeholder="Type a private message…";$("sendForm").classList.remove("hidden");status("");renderList();
  try{
   const ref=db.collection("conversations").doc(activeConv),snap=await ref.get();
@@ -321,6 +321,8 @@ async function loadUsers(){
   usersCache=s.docs.map(d=>{const p=d.data()||{};return {id:d.id,name:p.name||"Member",username:String(p.username||"").toLowerCase(),avatarUrl:p.avatarUrl||"",verifiedAdmin:p.verifiedAdmin===true}})
    .sort((a,b)=>a.name.localeCompare(b.name));
   renderList();
+  if(typeof renderGroupMembers==="function")renderGroupMembers();
+  $("chatSubtitle").textContent=mode==="community"?"Group conversation · "+usersCache.length+" members":$("chatSubtitle").textContent;
   console.info("NOOR directory loaded:",usersCache.length,"profiles");
  },e=>{
   console.error("NOOR member directory failed:",e);
@@ -337,6 +339,7 @@ async function toggleBlock(uid,name){
 }
 $("sendForm").onsubmit=async e=>{
  e.preventDefault();const message=$("messageInput").value.trim(),file=$("fileInput").files[0];if(!message&&!file&&!selectedContact)return;
+ if(!me||!profile){status("Account is still loading. Please wait and try again.");return}
  try{
   const blocked=await db.collection("chatBlocks").doc(me.uid).get();
   if(blocked.exists&&!["admin","superadmin"].includes(profile.role)){status("Your chat access is paused. Please contact an administrator.");return}
